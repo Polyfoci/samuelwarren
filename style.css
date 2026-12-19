@@ -144,6 +144,19 @@ h2 {
   grid-template-columns: repeat(2, minmax(0, 420px));
 }
 
+/* Data credit: text and logo on one line */
+.credit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.credit img {
+  width: auto;
+  height: 28px;
+}
+
 /* Gallery: rows of equal height, nothing cropped */
 .gallery {
   display: flex;
