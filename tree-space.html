@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unfolding BHV tree space | Samuel Warren</title>
+<meta name="description" content="An interactive map of every possible family tree for five species.">
+<style>
+/* Site colors. --acc stays orange because the text refers to orange markers. */
+:root{color-scheme:dark;--bg:#14171c;--panel:#1b1f26;--ink:#e8eaed;--mute:#a0a8b4;--rule:#2e343d;--acc:#ff7a45;--sup:#6fb3d6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Segoe UI",system-ui,-apple-system,sans-serif;font-weight:600;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:56px 16px 10px}
+.text-link{color:#f08a75;text-underline-offset:4px}.text-link:hover{color:var(--ink)}.text-link:focus-visible{outline:2px solid #f08a75;outline-offset:4px}
+header h1{font-size:2rem;line-height:1.2;letter-spacing:-.01em;margin:28px 0 8px}
+header p{margin:8px 0 0;color:var(--mute);max-width:70ch}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;height:min(72vh,680px);min-height:380px;border-radius:14px;background:var(--panel);border:1px solid var(--rule);overflow:hidden;touch-action:none}
+#stage canvas{display:block}
+#labels{position:absolute;inset:0;pointer-events:none}
+.rl{position:absolute;font:600 13px "Segoe UI",system-ui,sans-serif;color:var(--ink);transform:translate(-50%,-50%);white-space:nowrap;text-shadow:0 0 4px var(--panel),0 0 4px var(--panel)}
+.rl.cut{color:var(--acc)}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:10px 0 0 10px}.seg button:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
+.seg button[aria-pressed=true]{background:var(--sup);border-color:var(--sup);color:var(--panel)}
+@media(max-width:520px){#bar{flex-wrap:wrap}#bar input{flex-basis:100%;order:3}}
+#bar{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:10px;align-items:center;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--rule);border-radius:12px;padding:6px 10px}
+button{font:500 15px "Segoe UI",system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sup);outline-offset:2px}
+#play,#run{background:var(--ink);color:var(--panel);border-color:var(--ink);min-width:84px}
+input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+#tv{font:500 14px "Segoe UI",system-ui,sans-serif;color:var(--mute);width:3.2em;text-align:right}
+aside{display:grid;gap:14px;align-content:start}
+aside section{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:16px}
+aside h2{font-size:22px;margin-bottom:8px}
+aside p{margin:0 0 8px;font-size:15px}
+aside p:last-child{margin-bottom:0}
+.mute{color:var(--mute)}
+#read b{font-weight:600}
+#read .nw{font:600 17px "Segoe UI",system-ui,sans-serif;margin:2px 0 6px}
+.k{color:var(--acc);font-weight:600}
+label.tg{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
+label.tg input{width:20px;height:20px;accent-color:var(--sup)}
+#tree{width:100%;height:92px;display:block}
+button:disabled{opacity:.45;cursor:not-allowed}select{width:100%;min-height:44px;margin:4px 0 10px;padding:0 10px;font:500 15px "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:10px}select:focus-visible{outline:2px solid var(--sup);outline-offset:2px}#smpsec input[type=range]{width:100%}#prev .tr i{background:var(--sup)}#prev .tr.sp i{background:var(--acc)}#prev{display:grid;gap:4px;margin:0 0 10px;font-size:13px}#prev:empty,#tally:empty{display:none}#aln{margin:0 0 10px;font:13px/1.45 ui-monospace,Consolas,monospace;overflow-x:auto;min-height:7.25em}#aln[hidden]{display:none}#smpsec .btns{margin-bottom:0}#hint{font-size:13px}
+#algs{margin:0 0 8px}[data-alg]+[data-alg]{margin-top:10px}#algs button{flex:1 1 auto;padding:0 8px;font-size:14px}#algs button+button{margin-left:-1px}#cap{font-size:13px;margin-bottom:4px}#cap:empty{display:none}#infsec input[type=range]{width:100%}
+@media(min-width:881px){#stage{position:sticky;top:12px;align-self:start}#about{grid-column:1/-1}}
+@media(min-width:1200px){header,main{max-width:1640px}main{grid-template-columns:minmax(260px,340px) minmax(0,1fr) 330px}#about{grid-column:1;grid-row:1}#stage{grid-column:2;grid-row:1}aside{grid-column:3;grid-row:1}}
+#about{font-size:15px;max-width:70ch}#about h2{font-size:20px;margin:22px 0 6px}#about h2:first-child{margin-top:4px}#about p{margin:0 0 8px}#about ul{margin:0;padding-left:18px}#about li{margin-bottom:6px}
+#about .key{list-style:none;padding:0}.key li{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start}.key svg{width:20px;height:20px;margin-top:2px}.key .tag{margin:3px 0 0;justify-self:start}
+.tag{display:inline-block;font:600 11px/16px "Segoe UI",system-ui,sans-serif;padding:0 5px;border-radius:4px;border:1px solid;margin-left:4px}.tag.top{background:var(--ink);border-color:var(--ink);color:var(--panel)}.tag.true{color:var(--acc);border-color:var(--acc)}
+.rl.star{font-size:12px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+#inf b{color:var(--ink)}
+.sl{display:block;font-size:15px}
+#bl{width:100%}
+#tally{display:grid;gap:4px;margin:0 0 10px;font-size:13px}
+.tr{display:grid;grid-template-columns:11.5em minmax(0,1fr) 3em;gap:8px;align-items:center}
+.tr i{display:block;height:10px;border-radius:3px;background:var(--sup)}
+.tr.sp i{background:var(--acc)}
+.tr span:last-child{text-align:right;color:var(--mute)}
+</style>
+<header>
+<a class="text-link" href="index.html">Back to projects</a>
+<h1>Unfolding BHV tree space</h1>
+<p>An interactive map of every possible family tree for five species. Watch it unfold, load some data, then see how different methods search the map for the right tree.</p>
+<p>(Math Not Verified)</p>
+</header>
+<main>
+<div id="stage">
+<div id="labels"></div>
+<div id="bar">
+<button id="play" type="button">Play</button>
+<input id="t" type="range" min="0" max="1000" value="0" aria-label="Unfold amount">
+<span id="tv">0%</span>
+</div>
+</div>
+<aside>
+<section id="read">
+<h2>Hover a quadrant</h2>
+<p class="mute">Each point is a tree. Its direction from the centre gives its shape and the ratio of its two internal edges; its distance from the centre is how far it is from the star tree.</p>
+</section>
+<section id="smpsec">
+<h2>1. Sample</h2>
+<label class="sl" for="smp">Kind of sample</label>
+<select id="smp">
+<optgroup label="Samples of trees">
+<option value="gene">Gene trees</option>
+<option value="balanced">Balanced: three even groups</option>
+<option value="lopsided">Lopsided: one group dominates</option>
+<option value="conflict">Conflict: two opposite groups</option>
+</optgroup>
+<optgroup label="DNA alignments">
+<option value="dna">Standard alignment</option>
+<option value="radiation">Rapid radiation</option>
+<option value="longbranch">Two long branches</option>
+</optgroup>
+</select>
+<p id="stext"></p>
+<div data-for="gene">
+<label class="sl" for="bl">Species-tree branches: <b id="blv">0.6</b> coalescent units</label>
+<input id="bl" type="range" min="0.05" max="2" step="0.05" value="0.6">
+</div>
+<div data-for="dna radiation longbranch" hidden>
+<label class="sl" for="ns">Alignment length: <b id="nsv">150</b> sites</label>
+<input id="ns" type="range" min="50" max="2000" step="50" value="150">
+</div>
+<div id="prev"></div>
+<pre id="aln" aria-label="Start of the alignment; a dot means the same base as leaf 1" hidden></pre>
+<p id="sst" class="mute" role="status"></p>
+<div class="btns"><button id="newS" type="button">Draw a new sample</button></div>
+</section>
+<section id="infsec">
+<h2>2. Inference path</h2>
+<div class="seg" id="algs" role="group" aria-label="Inference method"><button type="button" data-a="mean" aria-pressed="true">Mean</button><button type="button" data-a="nj" aria-pressed="false">NJ</button><button type="button" data-a="ml" aria-pressed="false">ML</button><button type="button" data-a="mcmc" aria-pressed="false">Bayesian</button></div>
+<p id="hint" class="mute"></p>
+<div class="btns"><button id="run" type="button" disabled>Run path</button></div>
+<p id="cap" class="mute"></p>
+<div id="tally"></div>
+<p id="inf" class="mute"></p>
+<div data-alg="mean">
+<p><b>Fréchet mean, Sturm's algorithm.</b> At step k it walks 1/(k+1) of the geodesic from the current estimate toward a randomly chosen tree. Small dots are the sample, the orange dot is the estimate, the orange line is the current step.</p>
+</div>
+<div data-alg="nj" hidden>
+<p><b>Neighbour joining.</b> Turns the alignment into pairwise distances, then joins one pair at a time. In tree space that is a walk from the star tree, out along a ray, then into a quadrant.</p>
+<p>Each small dot is a bootstrap replicate: the NJ tree after resampling the alignment's sites. A tight cluster means a well-supported tree.</p>
+</div>
+<div data-alg="ml" hidden>
+<p><b>Maximum likelihood.</b> Climbs to the tree that makes the alignment most probable. It tunes the branch lengths, then tries the four neighbouring shapes (NNI moves) and takes the best one, until none is better. This is the core idea behind RAxML and IQ-TREE.</p>
+<p>An NNI move crosses a ray: one edge shrinks to zero and a different one grows. Small dots are the best tree found in each quadrant tried.</p>
+</div>
+<div data-alg="mcmc" hidden>
+<p><b>Bayesian MCMC.</b> Wanders through tree space, visiting each region in proportion to its posterior probability, as MrBayes and BEAST do. Each step slides one internal edge, crossing into another quadrant if it passes zero. Small dots are sampled trees.</p>
+<p>The first 25 steps are slowed down so you can see proposals being accepted or rejected.</p>
+</div>
+<p class="mute" data-for="dna radiation longbranch" hidden>Alignments are simulated under the Jukes–Cantor model. Edges are drawn at 10 units per substitution per site.</p>
+</section>
+<section>
+<h2>About this picture</h2>
+<p>At 0% the 15 panels lie stacked like a closed book. As they open, every panel swings out until each edge lands on the ray it shares with its neighbours. A label such as 13|245 names the group that all trees on that ray have in common: 1 and 3 on one side, 2, 4 and 5 on the other.</p>
+<p>The whole space can't close up in three dimensions without panels cutting through each other. 13 panels fit; the <span class="k">two orange flaps</span> stop where another panel blocks them. The dashed arc shows where each is really glued, so a path that crosses there appears to jump.</p>
+<p class="mute">Distances from the centre are exact. Angles are squeezed or stretched unevenly, so judge other distances with care.</p>
+</section>
+<section>
+<label class="tg"><input id="lk" type="checkbox" checked> Show the link (the outer graph)</label>
+<label class="tg"><input id="gr" type="checkbox" checked> Show distance rings</label>
+<label class="tg"><input id="spin" type="checkbox" checked> Slow turntable</label>
+</section>
+</aside>
+<article id="about">
+<h2>What is a tree?</h2>
+<p>A tree here is a family tree for species. It says who is most closely related to whom, and its branches show how much change happened along the way. This page uses five made-up species, numbered 1 to 5.</p>
+<p>For five species there are 15 possible branching patterns. In each one, two branches sit inside the tree and hold the groups together. Those two inner branches can be long, short, or anything in between.</p>
+<h2>What am I looking at?</h2>
+<p>A map of every possible tree. <b>Each point is one whole tree.</b> Each coloured panel is one branching pattern, and moving around inside a panel changes the lengths of its two inner branches.</p>
+<p>At the edge of a panel, one inner branch has shrunk to nothing, so one grouping is lost. Three panels meet there, because there are three ways to group the species again. At the centre both inner branches are gone and all five species split from a single point. That is called the <b>star tree</b>, after its shape.</p>
+<h2>What does distance mean?</h2>
+<p>The distance between two points is how much you would have to change one tree to turn it into the other. If they have the same pattern, you only stretch or shrink branches. If not, you must shrink some branches away and grow new ones, which usually makes the trip longer. For very different trees, the shortest route goes through the star tree.</p>
+<p>Distance from the centre shows how long the inner branches are. A tree far from the centre has clear groups; one near it has barely any. The outer branches, which lead to each single species, are not part of the map.</p>
+<h2>What is the point of the inference?</h2>
+<p>Nobody was there to watch species split, so the real tree has to be worked out from evidence such as DNA. That working out is called inference. The evidence is patchy, and different parts of it can point to different trees.</p>
+<p>So there are two questions: which tree fits best, and how sure can we be? On this map, an answer is a place. Evidence that agrees gives a tight cluster of dots. Evidence that conflicts gives dots spread over several panels.</p>
+<p>Here the data are simulated, so you can check each method's answer. The four methods work differently:</p>
+<ul>
+<li><b>Mean</b> takes many trees and finds the point in the middle of them.</li>
+<li><b>NJ</b> builds one tree quickly by joining the most similar species first, with a correction for species that changed faster.</li>
+<li><b>ML</b> keeps improving a tree until no nearby tree explains the DNA better.</li>
+<li><b>Bayesian</b> wanders the map, spending more time at trees that explain the DNA well. Where it spends its time shows how sure we can be.</li>
+</ul>
+<h2>What do the markers mean?</h2>
+<ul class="key">
+<li><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 17 10 10 17 3 10Z" fill="currentColor"/></svg><span><b>Diamond:</b> the star tree, at the centre.</span></li>
+<li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="var(--acc)"/></svg><span><b>Orange dot:</b> where the method is now.</span></li>
+<li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="var(--acc)" stroke-width="2.5"/></svg><span><b>Orange ring:</b> the right answer, when it is known.</span></li>
+<li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5" fill="currentColor"/></svg><span><b>Small dots:</b> trees in the sample, or trees the method has recorded.</span></li>
+<li><span class="tag top">top</span><span>The leading pattern in a chart: the most common, best-fitting or most probable.</span></li>
+<li><span class="tag true">true</span><span>The pattern the data were simulated from.</span></li>
+</ul>
+</article>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+// ---- layout: a crossing-free layout of the Petersen graph minus {12–34, 35–14}; those two quadrants hang as cut flaps.
+const RAYS={"12":[0.2327,-0.1362,-0.963],"34":[-0.9827,-0.1515,0.1062],"35":[-0.1636,0.5728,-0.8032],"45":[0.0261,-0.8741,-0.485],"13":[-0.7042,-0.1539,0.6931],"24":[-0.7948,0.5837,-0.1663],"25":[-0.683,-0.5758,0.4493],"14":[-0.459,-0.8875,0.0406],"23":[-0.5305,-0.6628,-0.5284],"15":[-0.8973,-0.0008,-0.4414]};
+const EDGES=[["12","35"],["12","45"],["34","15"],["34","25"],["35","24"],["45","13"],["45","23"],["13","24"],["13","25"],["24","15"],["25","14"],["14","23"],["23","15"]];
+const FLAPS=[{at:"12",to:"34",w:[-0.6764,-0.2451,-0.6945]},{at:"35",to:"14",w:[-0.6123,-0.3587,-0.7046]}];
+const V=a=>new THREE.Vector3(...a);
+const cen=new THREE.Vector3();Object.values(RAYS).forEach(r=>cen.add(V(r)));cen.normalize();
+const rot=new THREE.Quaternion().setFromUnitVectors(cen,new THREE.Vector3(0,0,-1));
+const R={};for(const k in RAYS)R[k]=V(RAYS[k]).applyQuaternion(rot);
+FLAPS.forEach(f=>f.W=V(f.w).applyQuaternion(rot));
+const comp=s=>"12345".split("").filter(c=>!s.includes(c)).join("");
+const L=1.6,H=Math.PI/2,M=18;
+
+// ---- scene
+const stage=document.getElementById('stage'),labels=document.getElementById('labels');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.autoClear=false;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(),G=new THREE.Group();scene.add(G);
+const cam=new THREE.PerspectiveCamera(38,1,0.1,100);cam.position.set(-3.2,-2.8,5.1);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;
+ctl.autoRotateSpeed=0.6;ctl.target.set(0,0,-0.7);
+const viewDir=cam.position.clone().normalize();
+const F1=new THREE.Vector3(0,1,0).cross(viewDir).normalize().negate(),F2=new THREE.Vector3(0,1,0);
+const slerp=(a,b,s)=>{const d=Math.min(1,Math.max(-1,a.dot(b))),om=Math.acos(d);if(om<1e-5)return a.clone();
+  return a.clone().multiplyScalar(Math.sin((1-s)*om)/Math.sin(om)).add(b.clone().multiplyScalar(Math.sin(s*om)/Math.sin(om)))};
+
+// ---- quadrants, each drawn as a fan: distance from the centre = distance from the star tree
+const Q=EDGES.map(([a,b])=>({a,b,flap:false}));
+FLAPS.forEach(f=>Q.push({a:f.at,b:f.to,flap:true,W:f.W}));
+const N=Q.length;
+const target=q=>[R[q.a],q.flap?q.W:R[q.b]];
+const baseOp=q=>q.flap?0.62:0.42;
+let INK,ACC;
+function readTheme(){const p=document.getElementById('play');INK=new THREE.Color(getComputedStyle(p).backgroundColor);
+  ACC=new THREE.Color(getComputedStyle(document.querySelector('.k')).color);
+  Q.forEach(q=>{const f=q.flap;q.mesh.material.color.copy(f?ACC:q.col);q.mesh.material.opacity=baseOp(q);
+    q.edge.material.color.copy(f?ACC:INK);q.grid.material.color.copy(f?ACC:INK)});
+  rays.forEach(r=>r.line.material.color.copy(INK));linkMat.color.copy(INK);starMat.color.copy(INK);dashMat.color.copy(ACC);
+  ring.material.color.copy(ACC);ptMat.color.copy(INK);trailMat.color.copy(INK);muMat.color.copy(ACC);segMat.color.copy(ACC);}
+Q.forEach((q,i)=>{
+  q.col=new THREE.Color().setHSL(0.5+0.26*(i/14),0.55,0.52);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((M+2)*3),3));
+  const ix=[];for(let j=0;j<M;j++)ix.push(0,j+1,j+2);g.setIndex(ix);
+  q.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,opacity:0.42,side:THREE.DoubleSide,depthWrite:false}));
+  q.mesh.userData.q=q;G.add(q.mesh);
+  const eg=new THREE.BufferGeometry();eg.setAttribute('position',new THREE.BufferAttribute(new Float32Array((M+3)*3),3));
+  q.edge=new THREE.Line(eg,new THREE.LineBasicMaterial({transparent:true,opacity:0.55}));G.add(q.edge);
+  const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(4*M*3),3));
+  q.grid=new THREE.LineSegments(gg,new THREE.LineBasicMaterial({transparent:true,opacity:0.2}));G.add(q.grid);
+});
+// a tree (x,y) in quadrant q: radius √(x²+y²), position along the quadrant's arc set by the edge ratio
+function mapQ(q,x,y,out){const r=Math.hypot(x,y);if(r<1e-12)return out.set(0,0,0);return out.copy(slerp(q.d1,q.d2,Math.atan2(y,x)/H)).normalize().multiplyScalar(r)}
+
+// rays, labels, link arcs
+const mkLabel=k=>{const el=document.createElement('div');el.className='rl';el.textContent=k+'|'+comp(k);labels.appendChild(el);return el};
+const rays=Object.keys(R).map(k=>{const line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({transparent:true,opacity:0.9}));G.add(line);
+  return {k,line,el:mkLabel(k)}});
+const linkMat=new THREE.LineBasicMaterial({transparent:true,opacity:0});
+const dashMat=new THREE.LineDashedMaterial({dashSize:0.07,gapSize:0.05,transparent:true,opacity:0});
+const arcPts=(a,b,r,n=32)=>Array.from({length:n+1},(_,j)=>slerp(a,b,j/n).normalize().multiplyScalar(r));
+const starMat=new THREE.MeshBasicMaterial(); // the star tree: a diamond, so it can't be taken for the orange estimate
+G.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.06),starMat));
+const starEl=document.createElement('div');starEl.className='rl star';starEl.textContent='star tree';labels.appendChild(starEl);
+rays.forEach(r=>{r.line.geometry.setFromPoints([new THREE.Vector3(),R[r.k].clone().multiplyScalar(L*1.18)]);
+  r.el.classList.toggle('cut',FLAPS.some(f=>f.at===r.k||f.to===r.k))});
+EDGES.forEach(([a,b])=>G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts(R[a],R[b],L)),linkMat)));
+Q.filter(q=>q.flap).forEach(q=>{const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(arcPts(q.W,R[q.b],L)),dashMat);l.computeLineDistances();G.add(l)});
+// ---- state
+const tIn=document.getElementById('t'),tv=document.getElementById('tv'),play=document.getElementById('play');
+let t=0,dir=1,playing=false,showLink=true,showGrid=true;
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
+const ST=0.035;
+function dirs(q,i){
+  const s=ease((t-i*ST)/(1-(N-1)*ST)),[va,vb]=target(q);
+  const f2=F2.clone().applyAxisAngle(F1,-0.03*i); // fanned pages
+  return [slerp(F1,va,s).normalize(),slerp(f2,vb,s).normalize()];
+}
+function update(){
+  const v=new THREE.Vector3();
+  Q.forEach((q,i)=>{
+    const [d1,d2]=dirs(q,i);q.d1=d1;q.d2=d2;
+    const arc=Array.from({length:M+1},(_,j)=>slerp(d1,d2,j/M).normalize());
+    const p=q.mesh.geometry.attributes.position;p.setXYZ(0,0,0,0);arc.forEach((a,j)=>p.setXYZ(j+1,a.x*L,a.y*L,a.z*L));p.needsUpdate=true;q.mesh.geometry.computeBoundingSphere();
+    const e=q.edge.geometry.attributes.position;e.setXYZ(0,0,0,0);arc.forEach((a,j)=>e.setXYZ(j+1,a.x*L,a.y*L,a.z*L));e.setXYZ(M+2,0,0,0);e.needsUpdate=true;
+    const g=q.grid.geometry.attributes.position;let n=0;
+    [1/3,2/3].forEach(f=>{for(let j=0;j<M;j++){v.copy(arc[j]).multiplyScalar(L*f);g.setXYZ(n++,v.x,v.y,v.z);v.copy(arc[j+1]).multiplyScalar(L*f);g.setXYZ(n++,v.x,v.y,v.z)}});
+    g.needsUpdate=true;q.grid.visible=showGrid;
+  });
+  const end=ease((t-0.86)/0.14);
+  linkMat.opacity=showLink?0.7*end:0;dashMat.opacity=end;
+  rays.forEach(r=>{r.line.material.opacity=0.15+0.8*ease((t-0.25)/0.6)});
+  tv.textContent=Math.round(t*100)+'%';
+}
+
+// ---- hover readout
+const read=document.getElementById('read'),ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hov=null;
+const HOVER0=read.innerHTML;
+function treeSVG(a,b){const e=comp(a+b);
+  // caterpillar ((a1,a2),e,(b1,b2)) drawn as an unrooted tree
+  return `<svg id="tree" viewBox="0 0 300 92" aria-hidden="true"><g stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round">
+  <path d="M40 20 L80 46 L40 72 M80 46 L150 46 L220 46 M150 46 L150 82 M260 20 L220 46 L260 72"/></g>
+  <g fill="currentColor" font-family="Segoe UI, system-ui, sans-serif" font-size="15" font-weight="600" text-anchor="middle">
+  <text x="28" y="18">${a[0]}</text><text x="28" y="84">${a[1]}</text><text x="150" y="90" dy="0">${e}</text><text x="272" y="18">${b[0]}</text><text x="272" y="84">${b[1]}</text></g>
+  <g fill="var(--acc)" font-family="Segoe UI, system-ui, sans-serif" font-size="12" text-anchor="middle"><text x="115" y="38">x</text><text x="185" y="38">y</text></g></svg>`}
+function showQ(q,pt){
+  if(!q){read.innerHTML=HOVER0;return}
+  const r=pt.length(),om=Math.acos(Math.min(1,q.d1.dot(q.d2))),ph=r>1e-9?Math.acos(Math.min(1,Math.max(-1,q.d1.dot(pt)/r))):0;
+  const th=Math.min(1,Math.max(0,ph/om))*H,x=r*Math.cos(th),y=r*Math.sin(th),e=comp(q.a+q.b);
+  read.innerHTML=`<h2>${q.flap?'Cut quadrant':'Quadrant'}</h2>${treeSVG(q.a,q.b)}
+  <p class="nw">((${q.a[0]},${q.a[1]}),${e},(${q.b[0]},${q.b[1]}))</p>
+  <p>Splits <b>${q.a}|${comp(q.a)}</b> and <b>${q.b}|${comp(q.b)}</b></p>
+  <p>x = ${x.toFixed(2)}, y = ${y.toFixed(2)}. Distance from the star tree: ${r.toFixed(2)}</p>
+  ${q.flap?`<p class="mute">In ℝ³ its ${q.b}|${comp(q.b)} edge can't reach that ray without passing through another quadrant. It is glued along the dashed arc.</p>`:'<p class="mute">Slide toward either end of the arc and one edge shrinks to 0: you reach a ray shared with two other shapes, a tree with a polytomy.</p>'}`;
+}
+renderer.domElement.addEventListener('pointermove',ev=>{
+  const b=renderer.domElement.getBoundingClientRect();mouse.set(((ev.clientX-b.left)/b.width)*2-1,-((ev.clientY-b.top)/b.height)*2+1);
+  ray.setFromCamera(mouse,cam);const hit=ray.intersectObjects(Q.map(q=>q.mesh))[0];
+  const q=hit?hit.object.userData.q:null;
+  if(hov&&hov!==q)hov.mesh.material.opacity=baseOp(hov);
+  if(q)q.mesh.material.opacity=0.85;
+  hov=q;showQ(q,hit?hit.point:null);
+});
+renderer.domElement.addEventListener('pointerleave',()=>{if(hov)hov.mesh.material.opacity=baseOp(hov);hov=null;showQ(null)});
+
+// ---- controls
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+tIn.addEventListener('input',()=>{t=tIn.value/1000;playing=false;play.textContent='Play';update()});
+play.addEventListener('click',()=>{playing=!playing;if(playing&&t>=1)dir=-1;if(playing&&t<=0)dir=1;play.textContent=playing?'Pause':'Play'});
+document.getElementById('lk').addEventListener('change',e=>{showLink=e.target.checked;update()});
+document.getElementById('gr').addEventListener('change',e=>{showGrid=e.target.checked;update()});
+const spin=document.getElementById('spin');
+if(reduce)spin.checked=false;
+spin.addEventListener('change',()=>{ctl.autoRotate=spin.checked});ctl.autoRotate=spin.checked;
+
+// ---- BHV geometry: geodesics between trees
+// A tree is {q, x, y}: quadrant index, length on ray Q[q].a, length on ray Q[q].b.
+const cv=(P,r)=>{const q=Q[P.q];return q.a===r?P.x:q.b===r?P.y:0};
+const nrm=P=>Math.hypot(P.x,P.y);
+const shared=(i,j)=>{const A=[Q[i].a,Q[i].b];return [Q[j].a,Q[j].b].find(r=>A.includes(r))};
+const other=(i,r)=>Q[i].a===r?Q[i].b:Q[i].a;
+function chains(i,j){const out=[],s=shared(i,j);if(s)out.push([i,j]);
+  if(!s)for(let m=0;m<N;m++){if(m===i||m===j)continue;const r1=shared(i,m),r2=shared(m,j);if(r1&&r2&&r1!==r2)out.push([i,m,j])}
+  return out}
+// unfold a chain of quadrants into the plane (rays at 0, 90°, 180°, 270°); straight line if it stays inside, else null
+function viaChain(P,S,ch){
+  const k=ch.length,rs=[];
+  for(let n=0;n<k-1;n++)rs[n+1]=shared(ch[n],ch[n+1]);
+  rs[0]=other(ch[0],rs[1]);rs[k]=other(ch[k-1],rs[k-1]);
+  const u=n=>[Math.cos(n*H),Math.sin(n*H)];
+  const pl=(n,c0,c1)=>{const a=u(n),b=u(n+1);return [c0*a[0]+c1*b[0],c0*a[1]+c1*b[1]]};
+  const p=pl(0,cv(P,rs[0]),cv(P,rs[1])),s=pl(k-1,cv(S,rs[k-1]),cv(S,rs[k]));
+  const ang=v=>{let t=Math.atan2(v[1],v[0]);if(t<-1e-9)t+=2*Math.PI;return t};
+  if(nrm(P)>1e-9&&nrm(S)>1e-9&&ang(s)-ang(p)>=Math.PI-1e-9)return null;
+  const len=Math.hypot(s[0]-p[0],s[1]-p[1]);
+  const at=f=>{const v=[p[0]+(s[0]-p[0])*f,p[1]+(s[1]-p[1])*f];
+    if(Math.hypot(v[0],v[1])<1e-9)return{q:ch[0],x:0,y:0};
+    const n=Math.min(k-1,Math.max(0,Math.floor(ang(v)/H+1e-9))),a=u(n),b=u(n+1);
+    const c0=Math.max(0,v[0]*a[0]+v[1]*a[1]),c1=Math.max(0,v[0]*b[0]+v[1]*b[1]),q=Q[ch[n]];
+    return q.a===rs[n]?{q:ch[n],x:c0,y:c1}:{q:ch[n],x:c1,y:c0}};
+  return {len,at};
+}
+function geo(P,S){
+  if(P.q===S.q)return{len:Math.hypot(P.x-S.x,P.y-S.y),at:f=>({q:P.q,x:P.x+(S.x-P.x)*f,y:P.y+(S.y-P.y)*f})};
+  const np=nrm(P),ns=nrm(S);
+  let best={len:np+ns,at:f=>{const d=f*(np+ns);if(d<np)return{q:P.q,x:P.x*(1-d/np),y:P.y*(1-d/np)};
+    return ns<1e-12?{q:S.q,x:0,y:0}:{q:S.q,x:S.x*(d-np)/ns,y:S.y*(d-np)/ns}}}; // through the star tree
+  for(const ch of chains(P.q,S.q)){const g=viaChain(P,S,ch);if(g&&g.len<best.len)best=g}
+  return best;
+}
+const pos=(P,out=new THREE.Vector3())=>mapQ(Q[P.q],P.x,P.y,out);
+function putLine(list,attr,n){const v=new THREE.Vector3();
+  for(let j=0;j<n;j++){pos(list[j],v);attr.setXYZ(j,v.x,v.y,v.z)}attr.needsUpdate=true}
+const SPINE="13";
+const PAGES=Q.map((q,i)=>i).filter(i=>!Q[i].flap&&(Q[i].a===SPINE||Q[i].b===SPINE));
+const mk=(i,s,o)=>Q[i].a===SPINE?{q:i,x:s,y:o}:{q:i,x:o,y:s};
+// multispecies coalescent: rooted taxa {1,3,4,5}, leaf 2 as root; species tree (((1,3),5),4), both internal branches = t
+const SC=0.55; // coalescent units -> drawing units
+function geneTree(t){
+  let lin=[{c:[1],t:0},{c:[3],t:0}];
+  const coal=(L,start,end)=>{let tt=start;while(L.length>1){const k=L.length,w=-Math.log(1-Math.random())/(k*(k-1)/2);if(tt+w>=end)break;tt+=w;
+    const i=Math.floor(Math.random()*k);let j=Math.floor(Math.random()*(k-1));if(j>=i)j++;
+    const n={c:[...L[i].c,...L[j].c].sort(),t:tt,kids:[L[i],L[j]]};L=L.filter((_,m)=>m!==i&&m!==j);L.push(n)}return L};
+  lin=coal(lin,0,t);lin.push({c:[5],t:0});lin=coal(lin,t,2*t);lin.push({c:[4],t:0});lin=coal(lin,2*t,Infinity);
+  const root=lin[0],lab=c=>c.length===2?c.join(''):"12345".split('').filter(x=>!c.includes(+x)).join('');
+  const es=[];const walk=(n,pt)=>{if(!n.kids)return;if(n!==root)es.push({r:lab(n.c),len:(pt-n.t)*SC});n.kids.forEach(k=>walk(k,n.t))};walk(root,root.t);
+  const qi=Q.findIndex(q=>(q.a===es[0].r&&q.b===es[1].r)||(q.a===es[1].r&&q.b===es[0].r)),q=Q[qi];
+  return q.a===es[0].r?{q:qi,x:es[0].len,y:es[1].len}:{q:qi,x:es[1].len,y:es[0].len};
+}
+// read a quadrant as a rooted tree on {1,3,4,5} with 2 as the root
+function rooted(i){const side=r=>{const s=r.split('');return s.includes('2')?"12345".split('').filter(x=>!s.includes(x)&&x!=='2'):s};
+  let c=[side(Q[i].a),side(Q[i].b)].sort((x,y)=>x.length-y.length);
+  if(c[1].length===3){const x=c[1].find(v=>!c[0].includes(v)),y="1345".split('').find(v=>!c[1].includes(v));return `(((${c[0][0]},${c[0][1]}),${x}),${y})`}
+  return `((${c[0][0]},${c[0][1]}),(${c[1][0]},${c[1][1]}))`}
+const SPECIES=Q.findIndex(q=>(q.a==="13"&&q.b==="24")||(q.a==="24"&&q.b==="13"));
+const tallyEl=document.getElementById('tally'),bl=document.getElementById('bl'),blv=document.getElementById('blv');
+bl.addEventListener('input',()=>{blv.textContent=(+bl.value).toFixed(2)});
+const ptMat=new THREE.MeshBasicMaterial(),muMat=new THREE.MeshBasicMaterial({depthTest:false});
+const segMat=new THREE.LineBasicMaterial({depthTest:false}),trailMat=new THREE.LineBasicMaterial({transparent:true,opacity:0.5,depthTest:false});
+const ptGeo=new THREE.SphereGeometry(0.028,10,8);
+const mu3=new THREE.Mesh(new THREE.SphereGeometry(0.055,16,12),muMat);mu3.renderOrder=10;mu3.visible=false;G.add(mu3);
+const SEGN=40,seg=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array((SEGN+1)*3),3)),segMat);
+seg.renderOrder=9;seg.visible=false;G.add(seg);
+const MAXS=3000,trail=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(new Float32Array((MAXS+1)*3),3)),trailMat);
+trail.renderOrder=8;G.add(trail);
+const ring=new THREE.Mesh(new THREE.RingGeometry(0.085,0.105,32),new THREE.MeshBasicMaterial({side:THREE.DoubleSide,depthTest:false,transparent:true}));
+ring.renderOrder=7;ring.visible=false;G.add(ring);
+// exact Fréchet mean on the open book of the three quadrants around SPINE
+function exactMean(pts){
+  const n=pts.length,s=pts.reduce((t,P)=>t+cv(P,SPINE),0)/n,off=P=>Q[P.q].a===SPINE?P.y:P.x;
+  for(const i of PAGES){const m=pts.reduce((t,P)=>t+(P.q===i?1:-1)*off(P),0)/n;if(m>0)return mk(i,s,m)}
+  return mk(PAGES[0],s,0);
+}
+// ---- inference runs: every method drives the same marker, dots, path line and trail
+const inf={pts:[],meshes:[],mu:null,k:0,max:0,trail:[],trailMax:MAXS,segPts:null,move:null,hold:0.3,running:false,clock:0,step:null,describe:null,ringAt:null};
+const infEl=document.getElementById('inf'),capEl=document.getElementById('cap');
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const segOf=g=>Array.from({length:SEGN+1},(_,j)=>g.at(j/SEGN));
+function addDot(P){inf.pts.push(P);const m=new THREE.Mesh(ptGeo,ptMat);G.add(m);inf.meshes.push(m)}
+function begin(start,o){
+  inf.meshes.forEach(m=>G.remove(m));
+  Object.assign(inf,{pts:[],meshes:[],mu:start,k:1,max:Infinity,trail:[start],trailMax:MAXS,segPts:null,move:null,hold:0.3,running:true,clock:0,ringAt:null},o);
+  mu3.visible=true;tallyEl.innerHTML='';capEl.textContent='';
+}
+function pushTrail(P){inf.trail.push(P);if(inf.trail.length>inf.trailMax)inf.trail.shift()}
+// go to P along the geodesic; glide = animate the marker along it
+function moveTo(P,glide){const g=geo(inf.mu,P);inf.segPts=segOf(g);inf.move=glide?g:null;
+  if(glide)inf.segPts.forEach(pushTrail);else pushTrail(P);inf.mu=P}
+function bars(rows,el=tallyEl){el.innerHTML=rows.map(r=>`<div class="tr${r.sp?' sp':''}"><span>${r.name}${r.top?'<b class="tag top">top</b>':''}${r.sp?'<b class="tag true">true</b>':''}</span><i style="width:${r.w.toFixed(0)}%"></i><span>${r.txt}</span></div>`).join('')}
+// counts per tree shape -> the five most frequent, as percentages
+function shareBars(counts,total,el=tallyEl,star=true){const top=Object.entries(counts).sort((x,y)=>y[1]-x[1]).slice(0,5);if(!top.length)return;
+  bars(top.map(([i,v],n)=>({top:n===0&&i!=='none',name:i==='none'?'unresolved':rooted(+i),sp:star&&+i===SPECIES,w:100*v/top[0][1],txt:Math.round(100*v/total)+'%'})),el)}
+const splitName=r=>`<b>${r}|${comp(r)}</b>`;
+const pct=(n,d)=>Math.round(100*n/d)+'%';
+
+// ---- method 1: Fréchet mean (Sturm)
+function startMean(){
+  const {kind,pts,ring:ex}=sample;
+  begin({...pick(pts)},{max:kind==='gene'?3000:320,ringAt:ex,describe:()=>describeMean(kind,ex),step(){
+    const g=geo(inf.mu,pick(inf.pts));inf.segPts=segOf(g);inf.k++;inf.mu=g.at(1/inf.k);pushTrail({...inf.mu});
+    inf.hold=inf.k<25?0.3:inf.k<100?0.05:kind==='gene'?0.002:0.02;
+    return inf.k>=inf.max}});
+  pts.forEach(addDot);
+}
+function describeMean(kind,ex){
+  const m=inf.mu,q=Q[m.q],e=comp(q.a+q.b),lo=Math.min(m.x,m.y),r=m.x<m.y?q.b:q.a;
+  let where;
+  if(nrm(m)<0.04)where='at the star tree: every internal edge has collapsed';
+  else if(lo<0.03)where=`on the ray ${splitName(r)}: one edge has collapsed, leaving a polytomy`;
+  else where=kind==='gene'?`inside <b>${rooted(m.q)}</b>${m.q===SPECIES?', the species tree':''}`:`inside quadrant <b>((${q.a[0]},${q.a[1]}),${e},(${q.b[0]},${q.b[1]}))</b>`;
+  let tail='';
+  if(kind==='conflict'){tail=' The exact mean (ring) is the star tree.';if(!inf.running)tail+=' Every path between the two groups runs through the star tree, and they pull equally hard in opposite directions.'}
+  else if(ex){const eo=Q[ex.q].a===SPINE?ex.y:ex.x;
+    tail=' The exact mean (ring) is '+(eo<1e-9?'exactly on the ray':'off the ray by '+eo.toFixed(2))+'.';
+    if(!inf.running)tail+=eo>1e-9?' One page outweighs the other two together, so it pulls the mean off the ray.':' No page outweighs the other two together, so the mean sticks to the ray: the "sticky mean" of an open book.'}
+  else if(!inf.running){const f=inf.pts.filter(P=>P.q===SPECIES).length;
+    tail=` ${pct(f,inf.pts.length)} of the gene trees match the species tree.`+(nrm(m)<0.04?' The trees disagree in too many directions at once, so averaging them cancels all structure.':lo<0.03?' Two resolutions pull evenly enough that the mean leaves that node unresolved.':m.q===SPECIES?' The mean recovers the species tree, with edges shorter than the typical gene tree because disagreeing trees pull it toward the origin.':' The mean landed on a different shape from the species tree.')}
+  return `Step ${inf.k} of ${inf.max}. The estimate is ${where}.${tail}`;
+}
+
+// ---- shared data for methods 2-4: one DNA alignment simulated under Jukes-Cantor on a known tree
+// Sequence trees are {q,x,y,p}: internal lengths as above plus p = the five leaf edges, all in substitutions per site.
+const MUT=10; // substitutions per site -> drawing units
+const disp=T=>({q:T.q,x:T.x*MUT,y:T.y*MUT});
+const TIPS=Q.map(q=>[q.a[0],q.a[1],q.b[0],q.b[1],comp(q.a+q.b)].map(c=>+c-1));
+const mkT=(i,r,keep,len,p)=>Q[i].a===r?{q:i,x:keep,y:len,p}:{q:i,x:len,y:keep,p};
+const TRUTHS={dna:mkT(SPECIES,'13',0.05,0.035,[0.1,0.16,0.12,0.14,0.1]),
+  radiation:mkT(SPECIES,'13',0.012,0.01,[0.1,0.16,0.12,0.14,0.1]),
+  longbranch:mkT(SPECIES,'13',0.05,0.035,[0.7,0.08,0.08,0.7,0.08])};
+let TRUTH=TRUTHS.dna;
+const decay=t=>Math.exp(-4*t/3);
+function simAlignment(n){
+  const evolve=(s,t)=>Math.random()<0.75*(1-decay(t))?(s+1+Math.floor(Math.random()*3))%4:s;
+  const [a1,a2,b1,b2,e]=TIPS[TRUTH.q],p=TRUTH.p,sites=[];
+  for(let k=0;k<n;k++){const c=Math.floor(Math.random()*4),u=evolve(c,TRUTH.x),w=evolve(c,TRUTH.y),s=[];
+    s[a1]=evolve(u,p[a1]);s[a2]=evolve(u,p[a2]);s[b1]=evolve(w,p[b1]);s[b2]=evolve(w,p[b2]);s[e]=evolve(c,p[e]);sites.push(s)}
+  return sites}
+// under Jukes-Cantor only the pattern of equal/unequal bases matters, so at most 51 distinct columns remain
+function compress(sites){const m=new Map();
+  for(const s of sites){const seen=[],c=s.map(v=>{let i=seen.indexOf(v);if(i<0)i=seen.push(v)-1;return i}),k=c.join('');
+    const o=m.get(k);if(o)o.n++;else m.set(k,{s:c,n:1})}
+  return [...m.values()]}
+const bU=[0,0,0,0],bW=[0,0,0,0];
+// Felsenstein pruning on ((a1,a2),e,(b1,b2)), rooted at the middle node
+function lnL(T,pat){
+  const [a1,a2,b1,b2,e]=TIPS[T.q],d=T.p.map(decay),dx=decay(T.x),dy=decay(T.y);let tot=0;
+  const tip=(s,i,k)=>(1-d[i])/4+(s[i]===k?d[i]:0);
+  for(const {s,n} of pat){let mU=0,mW=0,l=0;
+    for(let k=0;k<4;k++){mU+=bU[k]=tip(s,a1,k)*tip(s,a2,k);mW+=bW[k]=tip(s,b1,k)*tip(s,b2,k)}
+    mU/=4;mW/=4;
+    for(let k=0;k<4;k++)l+=0.25*(dx*bU[k]+(1-dx)*mU)*(dy*bW[k]+(1-dy)*mW)*tip(s,e,k);
+    tot+=n*Math.log(l)}
+  return tot}
+const nsEl=document.getElementById('ns'),nsv=document.getElementById('nsv');
+let sites=null,pats=null;
+function newAlignment(kind){TRUTH=TRUTHS[kind];sites=simAlignment(+nsEl.value);pats=compress(sites)}
+// a starting tree that shares no split with the true one
+const wrongStart=()=>({q:pick(Q.map((_,i)=>i).filter(i=>i!==SPECIES&&!shared(i,SPECIES))),x:0.1,y:0.1,p:[0.1,0.1,0.1,0.1,0.1]});
+
+// ---- method 2: neighbour joining, with bootstrap
+function distances(S){const D=Array.from({length:5},()=>[0,0,0,0,0]);
+  for(let i=0;i<5;i++)for(let j=i+1;j<5;j++){let d=0;for(const s of S)if(s[i]!==s[j])d++;
+    const f=d/S.length;D[i][j]=D[j][i]=f<0.74?-0.75*Math.log(1-4*f/3):3.2}
+  return D}
+function nj(D){
+  let nodes=[1,2,3,4,5].map(i=>[i]);D=D.map(r=>r.slice());const p=[0,0,0,0,0],inner=[];
+  const set=(c,len)=>{len=Math.max(0,len);if(c.length===1)p[c[0]-1]=len;else{const s=[...c].sort().join('');inner.push({r:c.length===2?s:comp(s),len})}};
+  while(nodes.length>3){const n=nodes.length,R=D.map(r=>r.reduce((a,b)=>a+b,0));let b=Infinity,I=0,J=1;
+    for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const v=(n-2)*D[i][j]-R[i]-R[j];if(v<b-1e-12){b=v;I=i;J=j}}
+    const li=D[I][J]/2+(R[I]-R[J])/(2*(n-2));set(nodes[I],li);set(nodes[J],D[I][J]-li);
+    const keep=nodes.map((_,i)=>i).filter(i=>i!==I&&i!==J),du=keep.map(k=>(D[I][k]+D[J][k]-D[I][J])/2);
+    const D2=keep.map((i,a)=>[...keep.map(j=>D[i][j]),du[a]]);D2.push([...du,0]);
+    nodes=[...keep.map(k=>nodes[k]),[...nodes[I],...nodes[J]]];D=D2}
+  for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;set(nodes[i],(D[i][j]+D[i][k]-D[j][k])/2)}
+  const [A,B]=inner,q=Q.findIndex(q=>(q.a===A.r&&q.b===B.r)||(q.a===B.r&&q.b===A.r));
+  return {T:mkT(q,A.r,A.len,B.len,p),first:A.r,firstLen:A.len}}
+function startNJ(){
+  const {T,first,firstLen}=nj(distances(sites)),B=200,c={},split={};let done=0;
+  begin({q:T.q,x:0,y:0},{hold:1,ringAt:disp(TRUTH),step(){
+    inf.k++;
+    if(inf.k===2){moveTo(disp(mkT(T.q,first,firstLen,0,T.p)),true);inf.hold=1.4;return false}
+    if(inf.k===3){moveTo(disp(T),true);inf.hold=1.4;capEl.textContent='Share of bootstrap replicates with each shape';return false}
+    inf.segPts=null;inf.move=null;
+    const b=nj(distances(sites.map(()=>pick(sites)))).T,q=Q[b.q];
+    addDot(disp(b));done++;inf.hold=done<15?0.15:0.03;
+    const key=Math.min(b.x,b.y)<1e-9?'none':b.q;c[key]=(c[key]||0)+1;
+    if(b.x>1e-9)split[q.a]=(split[q.a]||0)+1;if(b.y>1e-9)split[q.b]=(split[q.b]||0)+1;
+    shareBars(c,done);return done>=B},
+  describe(){
+    if(inf.k===1)return 'Start at the star tree: no groups yet.';
+    if(inf.k===2)return `First join: the split ${splitName(first)}. The tree moves out along that ray.`;
+    const s=`The NJ tree is <b>${rooted(T.q)}</b>${T.q===SPECIES?', the true shape':', not the true shape'}.`;
+    if(!done)return 'Second join: the tree is fully resolved. '+s;
+    return `${s} Bootstrap replicate ${done} of ${B}. Support: ${[Q[T.q].a,Q[T.q].b].map(r=>splitName(r)+' '+pct(split[r]||0,done)).join(', ')}.`}});
+}
+
+// ---- method 3: maximum likelihood by hill climbing with nearest-neighbour interchange (NNI)
+const GR=(Math.sqrt(5)-1)/2;
+function maximise(f){let a=0,b=1,c=b-GR,d=a+GR,fc=f(c),fd=f(d);
+  for(let i=0;i<26;i++){if(fc>=fd){b=d;d=c;fd=fc;c=b-GR*(b-a);fc=f(c)}else{a=c;c=d;fc=fd;d=a+GR*(b-a);fd=f(d)}}
+  return (a+b)/2}
+// optimise each of the seven branch lengths once, holding the others fixed
+function sweep(T,pat){const C={...T,p:T.p.slice()};
+  for(const k of ['x','y']){C[k]=maximise(v=>lnL({...C,[k]:v},pat));if(C[k]<1e-4&&lnL({...C,[k]:0},pat)>=lnL(C,pat)-1e-6)C[k]=0}
+  for(let i=0;i<5;i++)C.p[i]=maximise(v=>{const p=C.p.slice();p[i]=v;return lnL({...C,p},pat)});
+  return C}
+function climb(T,pat,onSweep){let l=lnL(T,pat);
+  for(let s=0;s<60;s++){const T2=sweep(T,pat),l2=lnL(T2,pat),gain=l2-l;if(gain>0){T=T2;l=l2}if(onSweep)onSweep(T,l,s);if(gain<1e-3)break}
+  return {T,l}}
+function mlSearch(pat){
+  const F=[];let cur={T:wrongStart()};cur.l=lnL(cur.T,pat);F.push({kind:'start',...cur});
+  cur=climb(cur.T,pat,(T,l,s)=>{if(s<5)F.push({kind:'climb',T,l})});F.push({kind:'climb',...cur});
+  for(;;){
+    const cands=Q.map((_,j)=>j).filter(j=>j!==cur.T.q&&shared(cur.T.q,j)).map(j=>{const r=shared(cur.T.q,j);return climb(mkT(j,r,cv(cur.T,r),0.02,cur.T.p),pat)});
+    cands.forEach(c=>F.push({kind:'try',...c,from:cur}));
+    const best=cands.reduce((a,b)=>b.l>a.l?b:a);
+    if(best.l<=cur.l+1e-3){F.push({kind:'done',...cur});return F}
+    cur=best;F.push({kind:'nni',...cur})}
+}
+function startML(){
+  const F=mlSearch(pats),seen={};let i=0,moves=0;
+  const show=()=>{const es=Object.entries(seen).sort((x,y)=>y[1]-x[1]).slice(0,5);if(!es.length)return;const top=es[0][1],mx=Math.max(1e-9,top-es[es.length-1][1]);
+    bars(es.map(([q,l],n)=>({top:n===0,name:rooted(+q),sp:+q===SPECIES,w:100*(top-l)/mx,txt:(top-l).toFixed(1)})))};
+  begin(disp(F[0].T),{hold:1,ringAt:disp(TRUTH),step(){
+    const f=F[++i];inf.k++;
+    if(f.kind==='climb'){moveTo(disp(f.T),true);inf.hold=0.45;if(F[i+1].kind!=='climb'){seen[f.T.q]=f.l;addDot(disp(f.T))}}
+    else if(f.kind==='try'){inf.move=null;inf.segPts=segOf(geo(inf.mu,disp(f.T)));seen[f.T.q]=Math.max(f.l,seen[f.T.q]??-Infinity);addDot(disp(f.T));inf.hold=0.6}
+    else if(f.kind==='nni'){moves++;moveTo(disp(f.T),true);inf.hold=1.3}
+    if(Object.keys(seen).length)capEl.textContent='Log-likelihood units below the best tree so far (shorter is better)';
+    show();return f.kind==='done'},
+  describe(){const f=F[i],n=`<b>${rooted(f.T.q)}</b>`,l=`Log-likelihood ${f.l.toFixed(1)}.`;
+    if(f.kind==='start')return `Start at a deliberately wrong tree, ${n}. ${l}`;
+    if(f.kind==='climb')return `Adjusting branch lengths on ${n}. ${l}`;
+    if(f.kind==='try')return `Trying the neighbour ${n}: ${f.l>f.from.l+1e-3?'better':'no better'} than the current tree by ${Math.abs(f.l-f.from.l).toFixed(1)}. ${l}`;
+    if(f.kind==='nni')return `NNI move ${moves}: one edge shrinks to zero and a different one grows. Now at ${n}. ${l}`;
+    return `Done after ${moves} NNI move${moves===1?'':'s'}: no neighbour is better than ${n}. ${l} ${f.T.q===SPECIES?'That is the true shape.':'The true shape is different: this search stopped at a tree that fits this alignment better than its neighbours.'}`}});
+}
+
+// ---- method 4: Bayesian posterior by Metropolis-Hastings MCMC
+// Priors: all 15 shapes equally likely, every branch length exponential with mean 0.1.
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());
+const lnPrior=T=>-(T.x+T.y+T.p.reduce((a,b)=>a+b,0))/0.1;
+// Slide one internal edge. Past zero, continue into one of the three quadrants on that ray, chosen evenly (a symmetric proposal).
+function slide(T){const q=Q[T.q],onX=Math.random()<0.5,keepRay=onX?q.b:q.a,keep=onX?T.y:T.x,len=(onX?T.x:T.y)+0.03*gauss();
+  const j=len>=0?T.q:pick(Q.map((_,i)=>i).filter(i=>Q[i].a===keepRay||Q[i].b===keepRay));
+  return mkT(j,keepRay,keep,Math.abs(len),T.p)}
+function generation(S,pat){ // one internal slide, then one leaf-edge rescale
+  const A=slide(S.T),la=lnL(A,pat)+lnPrior(A),ok=Math.log(1-Math.random())<la-S.l;if(ok){S.T=A;S.l=la}
+  const i=Math.floor(Math.random()*5),m=Math.exp(1.2*(Math.random()-0.5)),p=S.T.p.slice();p[i]*=m;
+  const B={...S.T,p},lb=lnL(B,pat)+lnPrior(B);if(Math.log(1-Math.random())<lb-S.l+Math.log(m)){S.T=B;S.l=lb}
+  return {prop:A,ok}}
+function startMCMC(){
+  const S={T:wrongStart()};S.l=lnL(S.T,pats)+lnPrior(S.T);
+  const GENS=10000,BURN=1000,EVERY=20,SLOW=25,c={},split={};let n=0,last=null,acc=0;
+  begin(disp(S.T),{hold:0.8,trailMax:400,max:GENS,ringAt:disp(TRUTH),step(){
+    const g=generation(S,pats);last=g.ok;acc+=g.ok;
+    if(inf.k<=SLOW){if(g.ok)moveTo(disp(S.T),true);else{inf.move=null;inf.segPts=segOf(geo(inf.mu,disp(g.prop)))}inf.hold=0.35}
+    else{inf.segPts=null;inf.move=null;inf.trailMax=60;while(inf.trail.length>60)inf.trail.shift();inf.mu=disp(S.T);if(g.ok)pushTrail(inf.mu);inf.hold=0.001}
+    if(inf.k>BURN&&inf.k%EVERY===0){n++;addDot(disp(S.T));c[S.T.q]=(c[S.T.q]||0)+1;const q=Q[S.T.q];split[q.a]=(split[q.a]||0)+1;split[q.b]=(split[q.b]||0)+1;
+      if(n===1)capEl.textContent='Posterior probability of each shape';shareBars(c,n)}
+    if(inf.k>=GENS){inf.trail=[];return true}
+    inf.k++;return false},
+  describe(){
+    if(inf.k<=SLOW+1)return `Generation ${inf.k}. ${last===null?'Start at a deliberately wrong tree.':last?'Proposal accepted: the chain moves.':'Proposal rejected: the chain stays put.'}`;
+    if(!n)return `Generation ${inf.k} of ${GENS}. Burn-in: the chain is still finding the well-supported trees, so nothing is recorded yet.`;
+    const top=+Object.entries(c).sort((x,y)=>y[1]-x[1])[0][0];
+    let s=`Generation ${inf.k} of ${GENS}, ${n} trees sampled. Most probable shape: <b>${rooted(top)}</b>, ${pct(c[top],n)}. Split probabilities: ${[Q[top].a,Q[top].b].map(r=>splitName(r)+' '+pct(split[r],n)).join(', ')}.`;
+    if(!inf.running)s+=` ${pct(acc,GENS)} of slides were accepted. ${top===SPECIES?'The most probable shape is the true one.':'The true shape is not the most probable one for this alignment.'}`;
+    return s}});
+}
+
+// ---- samples: a sample loads completely before any path can start
+const pages=counts=>PAGES.flatMap((i,k)=>Array.from({length:counts[k]},()=>mk(i,0.35+Math.random()*0.9,0.15+Math.random()*0.7)));
+const book=counts=>{const pts=pages(counts);return {pts,ring:exactMean(pts),note:`${pts.length} trees loaded. The ring marks their exact mean.`}};
+// two quadrants so far apart that every geodesic between them runs through the star tree
+const FAR=Q.findIndex((_,i)=>i!==SPECIES&&!chains(SPECIES,i).length);
+const dna=kind=>({make(){newAlignment(kind);return {ring:disp(TRUTH),note:`${sites.length} sites loaded; the first ${COLS} are shown, with · for the same base as leaf 1. The ring marks the true tree.`}}});
+const SAMPLES={
+  gene:{type:'trees',text:'150 gene trees simulated under the multispecies coalescent, from the species tree (((1,3),5),4) with leaf 2 as the root. Shorter branches mean more gene trees disagree with it.',
+    make(){const t=+bl.value;return {pts:Array.from({length:150},()=>geneTree(t)),ring:null,note:'150 gene trees loaded.'}}},
+  balanced:{type:'trees',text:'24 trees split evenly over the three quadrants that meet at the ray 13|245.',make:()=>book([8,8,8])},
+  lopsided:{type:'trees',text:'22 trees around the ray 13|245, with 16 of them in one quadrant.',make:()=>book([16,3,3])},
+  conflict:{type:'trees',text:'Two equal groups of 12 trees with no split in common, in quadrants on far sides of the space.',
+    make(){const a=Array.from({length:12},()=>({q:SPECIES,x:0.3+Math.random()*0.7,y:0.3+Math.random()*0.7}));
+      return {pts:[...a,...a.map(P=>({...P,q:FAR}))],ring:{q:SPECIES,x:0,y:0},note:'24 trees loaded. The ring marks their exact mean.'}}},
+  dna:{type:'dna',text:'DNA for five leaves, simulated on a known tree with moderate branch lengths.',...dna('dna')},
+  radiation:{type:'dna',text:'The internal edges are very short, as when lineages split in quick succession. Few sites record the order of the splits.',...dna('radiation')},
+  longbranch:{type:'dna',text:'Leaves 1 and 4 have evolved much faster than the rest. Many of their sites have changed repeatedly, which makes their distances noisy.',...dna('longbranch')}
+};
+const METHODS={trees:['mean'],dna:['nj','ml','mcmc']};
+const RUN={mean:startMean,nj:startNJ,ml:startML,mcmc:startMCMC};
+const COLS=32,LOAD=1.2; // alignment columns previewed; seconds a sample takes to load
+const selEl=document.getElementById('smp'),runEl=document.getElementById('run'),prevEl=document.getElementById('prev'),alnEl=document.getElementById('aln');
+let sample=null,phase='loading',shown=0,loadClock=0,alg='mean'; // phase: loading -> ready -> running -> done
+
+function clearPath(){
+  inf.meshes.forEach(m=>G.remove(m));
+  Object.assign(inf,{pts:[],meshes:[],mu:null,k:0,trail:[],segPts:null,move:null,running:false,describe:null,ringAt:null});
+  mu3.visible=false;tallyEl.innerHTML='';capEl.textContent='';
+}
+// back to the loaded sample with no path
+function showReady(){clearPath();if(sample.pts)sample.pts.forEach(addDot);inf.ringAt=sample.ring;phase='ready'}
+function loadSample(){
+  const kind=selEl.value,d=SAMPLES[kind];
+  clearPath();sample={kind,type:d.type,...d.make()};phase='loading';shown=0;loadClock=0;
+  document.getElementById('stext').textContent=d.text;prevEl.innerHTML='';alnEl.textContent='';alnEl.hidden=d.type!=='dna';
+  document.querySelectorAll('[data-for]').forEach(el=>el.hidden=!el.dataset.for.split(' ').includes(kind));
+  if(!METHODS[d.type].includes(alg))alg=METHODS[d.type][0];
+  showAlg();
+}
+function showAlg(){
+  document.querySelectorAll('#algs button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.a===alg);b.disabled=!METHODS[sample.type].includes(b.dataset.a)});
+  document.querySelectorAll('[data-alg]').forEach(el=>el.hidden=el.dataset.alg!==alg);
+  document.getElementById('hint').textContent=sample.type==='trees'?'NJ, ML and Bayesian need a DNA alignment sample.':'Mean needs a sample of trees.';
+}
+function stepLoad(dt){
+  loadClock+=dt;const total=sample.pts?sample.pts.length:COLS,want=Math.min(total,Math.ceil(total*loadClock/LOAD));
+  if(sample.pts)while(shown<want)addDot(sample.pts[shown++]);
+  else if(shown<want){shown=want; // usual alignment layout: a dot means "same base as the first row"
+    alnEl.textContent=[0,1,2,3,4].map(r=>`${r+1} `+sites.slice(0,shown).map(s=>r&&s[r]===s[0]?'·':'ACGT'[s[r]]).join('')).join('\n')}
+  if(shown<total)return;
+  if(sample.pts){const c={};sample.pts.forEach(P=>c[P.q]=(c[P.q]||0)+1);shareBars(c,total,prevEl,sample.kind==='gene')}
+  inf.ringAt=sample.ring;phase='ready';
+}
+selEl.addEventListener('change',loadSample);
+document.getElementById('newS').addEventListener('click',loadSample);
+nsEl.addEventListener('input',()=>{nsv.textContent=nsEl.value});
+[nsEl,bl].forEach(el=>el.addEventListener('change',loadSample));
+document.querySelectorAll('#algs button').forEach(b=>b.addEventListener('click',()=>{alg=b.dataset.a;showAlg();if(phase!=='loading')showReady()}));
+runEl.addEventListener('click',()=>{
+  if(phase==='loading')return;
+  if(phase==='running'){showReady();return}
+  RUN[alg]();phase='running'});
+loadSample();
+
+const setText=(el,s,html)=>{if(el._s!==s){el._s=s;if(html)el.innerHTML=s;else el.textContent=s}};
+function drawInf(dt){
+  const open=t>=1; // loading and paths both wait while the space is folded
+  if(open&&phase==='loading')stepLoad(dt);
+  else if(open&&phase==='running'){inf.clock+=dt;
+    while(inf.running&&inf.clock>inf.hold){inf.clock-=inf.hold;if(inf.step()){inf.running=false;inf.segPts=null;inf.move=null;phase='done'}}}
+  runEl.disabled=phase==='loading';
+  setText(runEl,phase==='running'?'Stop':phase==='done'?'Run again':'Run path');
+  setText(document.getElementById('sst'),phase!=='loading'?sample.note:open?'Loading…':'Loads when the space is fully unfolded.');
+  setText(infEl,phase==='loading'?'Waiting for the sample to load.':phase==='ready'?'Sample ready. Press Run path to start.':(phase==='running'&&!open?'Paused until the space is fully unfolded. ':'')+inf.describe(),true);
+  ring.visible=!!inf.ringAt;
+  inf.meshes.forEach((m,i)=>pos(inf.pts[i],m.position));
+  if(inf.mu)pos(inf.move?inf.move.at(Math.min(1,inf.clock/(inf.hold*0.7))):inf.mu,mu3.position);
+  if(inf.ringAt){pos(inf.ringAt,ring.position);ring.quaternion.copy(cam.quaternion)} // keep the ring facing the viewer
+  const sp=seg.geometry.attributes.position;
+  seg.visible=!!inf.segPts;
+  if(inf.segPts){putLine(inf.segPts,sp,SEGN+1);seg.geometry.computeBoundingSphere()}
+  const tp=trail.geometry.attributes.position,n=Math.min(inf.trail.length,MAXS+1);
+  trail.visible=n>1;
+  if(n>1){putLine(inf.trail,tp,n);trail.geometry.setDrawRange(0,n);trail.geometry.computeBoundingSphere()}
+}
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+const mo=new MutationObserver(readTheme);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTheme);
+
+let last=performance.now();
+const tmp=new THREE.Vector3();
+function frame(now){
+  const dt=Math.max(0,Math.min(0.05,(now-last)/1000));last=now;
+  if(playing){t+=dir*dt/6;if(t>=1&&dir>0){t=1;dir=-1;playing=false;play.textContent='Play'}if(t<=0&&dir<0){t=0;dir=1;playing=false;play.textContent='Play'}tIn.value=Math.round(t*1000);update()}
+  drawInf(dt);
+  ctl.update();renderer.clear();renderer.render(scene,cam);
+  const w=stage.clientWidth,h=stage.clientHeight,vis=ease((t-0.5)/0.4);
+  const place=(el,p,dy)=>{tmp.copy(p).project(cam);el.style.left=((tmp.x+1)/2*w)+'px';el.style.top=((1-tmp.y)/2*h+dy)+'px';el.style.opacity=vis};
+  rays.forEach(r=>place(r.el,tmp.copy(R[r.k]).multiplyScalar(L*1.3),0));place(starEl,tmp.set(0,0,0),18);
+  requestAnimationFrame(frame);
+}
+readTheme();update();
+// start mid-unfold so the first view already shows structure, then play
+t=0.0;tIn.value=0;update();
+if(!reduce){playing=true;play.textContent='Pause'}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

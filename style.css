@@ -1,0 +1,204 @@
+:root {
+  color-scheme: dark;
+  --background: #14171c;
+  --line: #2e343d;
+  --text: #e8eaed;
+  --muted: #a0a8b4;
+  --accent: #f08a75;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font: 1.0625rem/1.6 "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Two columns: intro on the left, projects on the right */
+.page {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 88px;
+  max-width: 1080px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 72px 40px;
+  align-content: center;
+}
+
+.intro img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+h1 {
+  margin: 28px 0 8px;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.intro p,
+.projects p {
+  color: var(--muted);
+}
+
+.profile-link {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+
+.profile-link:hover,
+.text-link:hover {
+  color: var(--text);
+}
+
+.profile-link:focus-visible,
+.text-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+h2 {
+  padding-bottom: 16px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.projects {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.projects li {
+  border-bottom: 1px solid var(--line);
+}
+
+.projects a {
+  display: block;
+  padding: 22px 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.projects h3 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: color 0.15s;
+}
+
+.projects a:hover h3,
+.projects a:focus-visible h3 {
+  color: var(--accent);
+}
+
+.projects a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Project pages: image on the left, video on the right */
+.project {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 56px 40px;
+}
+
+.text-link {
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+
+/* Column widths follow the two aspect ratios, so both sit at the same height */
+.project-media {
+  display: grid;
+  grid-template-columns: minmax(0, 1753fr) minmax(0, 1546fr);
+  gap: 24px;
+  margin: 32px 0;
+}
+
+.project-media img,
+.project-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+/* Two tall phone-shaped videos side by side */
+.project-media.portrait {
+  grid-template-columns: repeat(2, minmax(0, 420px));
+}
+
+/* Gallery: rows of equal height, nothing cropped */
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gallery li {
+  flex: var(--ratio) 1 calc(var(--ratio) * 260px);
+}
+
+/* Keeps the last row from stretching */
+.gallery::after {
+  content: "";
+  flex: 1000 1 0;
+}
+
+.gallery a,
+.gallery img {
+  display: block;
+}
+
+.gallery img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.gallery a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Phones and narrow windows: stack the columns */
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+    padding: 32px 24px;
+    align-content: start;
+  }
+
+  .intro img {
+    width: 180px;
+  }
+
+  .project {
+    padding: 32px 24px;
+  }
+
+  .project-media,
+  .project-media.portrait {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
