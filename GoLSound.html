@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chirping Life | Samuel Warren</title>
+<meta name="description" content="Conway's Game of Life, played as sound.">
+<style>
+  :root { color-scheme: dark; --bg:#14171c; --line:#2e343d; --text:#e8eaed; --dim:#a0a8b4; --link:#f08a75; --accent:#f2c14e; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:15px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif;
+         display:flex; flex-direction:column; align-items:center; gap:14px; padding:16px; }
+  canvas { width:min(100%, calc((100vh - 350px) * 1.6)); min-width:min(100%,320px); aspect-ratio:64/40;
+           border:1px solid var(--line); border-radius:6px; touch-action:none; cursor:crosshair; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; justify-content:center; }
+  label { display:flex; align-items:center; gap:8px; color:var(--dim); }
+  button, select { font:inherit; color:var(--text); background:#1b1f26; border:1px solid var(--line); border-radius:6px; padding:7px 13px; }
+  button:hover, select:hover { border-color:var(--dim); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  #play { background:var(--accent); border-color:var(--accent); color:#1b1607; font-weight:600; min-width:84px; }
+  input { accent-color:var(--accent); }
+  input[type=range] { width:110px; }
+  p { margin:0; color:var(--dim); text-align:center; }
+  header, .about { width:100%; max-width:1200px; }
+  header { padding-top:24px; }
+  h1 { margin:16px 0 4px; font-size:2rem; font-weight:600; line-height:1.2; letter-spacing:-0.01em; }
+  .text-link { font-size:1.0625rem; color:var(--link); text-underline-offset:4px; }
+  .text-link:hover { color:var(--text); }
+  .about { margin-top:32px; padding:32px 0 40px; border-top:1px solid var(--line); font-size:1.0625rem; line-height:1.6; }
+  .about h2 { margin:0 0 8px; font-size:1.25rem; font-weight:600; line-height:1.2; }
+  .about p, .about ul { max-width:68ch; margin:0 0 16px; color:var(--dim); text-align:left; }
+  .about h2:not(:first-child) { margin-top:32px; }
+  .about ul { padding-left:20px; }
+  .about li { margin-bottom:10px; }
+  .about b { color:var(--text); font-weight:600; }
+  .r { color:#ffb454; } .l { color:#5cc8ff; } .n { color:#6ee7a0; }
+</style>
+</head>
+<body>
+<header>
+  <a class="text-link" href="index.html">Back to projects</a>
+  <h1>Chirping Life</h1>
+</header>
+<canvas id="c" aria-label="Game of Life grid. Click or drag to draw cells."></canvas>
+<div class="bar">
+  <button id="play">Play</button>
+  <button id="step">Step</button>
+  <button id="clear">Clear</button>
+  <label>Pattern
+    <select id="pattern">
+      <option value="random">Random</option>
+      <option value="gliders">Gliders</option>
+      <option value="rpent">R-pentomino</option>
+      <option value="pulsar">Pulsar</option>
+      <option value="gun">Glider gun</option>
+    </select>
+  </label>
+  <button id="load">Load</button>
+</div>
+<div class="bar">
+  <label>Speed <input id="speed" type="range" min="0.5" max="8" step="0.5" value="2"><span id="speedOut"></span></label>
+  <label>Voices <input id="voices" type="range" min="1" max="64" step="1" value="16"><span id="voicesOut"></span></label>
+  <label>Timing
+    <select id="rhythm">
+      <option value="4">4 beats</option>
+      <option value="8" selected>8 beats</option>
+      <option value="64">Loose</option>
+      <option value="1">Together</option>
+    </select>
+  </label>
+  <label>Chirp <input id="chirp" type="range" min="0" max="12" step="1" value="5"></label>
+  <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.7"></label>
+</div>
+<div class="bar">
+  <label><input id="spotlight" type="checkbox"> Spotlight: every cell under the cursor sings</label>
+  <label>Size <input id="spotSize" type="range" min="2" max="20" step="1" value="7" disabled></label>
+  <label><input id="alive" type="checkbox"> Add a glider when it settles</label>
+</div>
+<p>Living cells sing each generation, higher cells higher. Births moving <span class="r">right chirp up</span>, <span class="l">left chirp down</span>, <span class="n">the rest ping</span>. Draw on the grid when the spotlight is off; space plays or pauses.</p>
+
+<section class="about">
+  <h2>About</h2>
+  <p>This is Conway's Game of Life, played as sound. Each cell on the grid is alive or dead. A living cell with two or three living neighbors survives, a dead cell with exactly three comes alive, and every other cell is dead in the next generation.</p>
+  <p>A cell's height sets its pitch, on a five-note scale that keeps any mix of notes in tune. Its left-right position sets where you hear it in stereo. Headphones help.</p>
+
+  <h2>Technical caveats</h2>
+  <ul>
+    <li><b>Direction is an estimate.</b> The code doesn't track moving shapes. It guesses each new cell's direction from which side its three neighbors are on, so a glider heading right also makes a few left chirps. Up and down movement isn't detected.</li>
+    <li><b>You don't hear every cell.</b> By default, up to 16 random living cells sing per generation. Every two rows share a pitch, and cells on the same pitch and beat play as one note at most. Raise Voices to hear more, or use the spotlight to include every cell under it.</li>
+    <li><b>The edges wrap around.</b> Anything leaving one side returns on the opposite side. The glider gun is eventually wrecked by its own gliders, within about 330 generations.</li>
+    <li><b>"When it settles" has a narrow meaning.</b> It only catches grids that are still or repeat every two generations. The pulsar repeats every three, so it never triggers a new glider.</li>
+    <li><b>Background tabs may stutter.</b> Browsers can slow down hidden tabs, and notes that run too late are skipped.</li>
+    <li><b>It needs a fairly recent browser.</b> The grid drawing uses a feature (<code>roundRect</code>) that browsers added in 2022 and 2023. Without it, the cells won't appear.</li>
+    <li><b>The grid can flicker.</b> High speeds change many cells several times a second, so take care if you're sensitive to flashing.</li>
+  </ul>
+</section>
+
+<script>
+const W = 64, H = 40, ROWS_PER_NOTE = 2;
+const SCALE = [0, 2, 4, 7, 9];      // major pentatonic, in semitones
+const ROOT = 196;                   // G3, the bottom of the grid
+const $ = id => document.getElementById(id);
+const idx = (x, y) => ((y + H) % H) * W + (x + W) % W;
+
+// ---------- Life ----------
+let prev = new Uint8Array(W * H), cur = new Uint8Array(W * H), older = new Uint8Array(W * H);
+let births = [];                    // {x, y, dir}; dir -1 = moving left, +1 = moving right
+let birthDirs = new Map();          // cell index -> dir, for this generation's births
+let singers = [];                   // the living cells chosen to play this generation
+
+function advance() {
+  const next = new Uint8Array(W * H);
+  births = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let n = 0, lean = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if ((dx || dy) && cur[idx(x + dx, y + dy)]) { n++; lean += dx; }
+    const i = idx(x, y);
+    if (cur[i]) next[i] = n === 2 || n === 3 ? 1 : 0;
+    else if (n === 3) { next[i] = 1; births.push({ x, y, dir: -lean / 3 }); }
+  }
+  older = prev; prev = cur; cur = next;
+}
+
+// ---------- Sound ----------
+let ctx, master, bus;
+function initAudio() {
+  if (ctx) return;
+  ctx = new AudioContext();
+  master = ctx.createGain();
+  master.gain.value = +$('vol').value;
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 6;
+  master.connect(comp).connect(ctx.destination);
+  // A soft echo gives the dry sine chirps some air.
+  const delay = ctx.createDelay(1), fb = ctx.createGain(), wet = ctx.createGain(), lp = ctx.createBiquadFilter();
+  delay.delayTime.value = 0.23; fb.gain.value = 0.3; wet.gain.value = 0.22; lp.frequency.value = 2600;
+  master.input = ctx.createGain();
+  master.input.connect(master);
+  master.input.connect(delay); delay.connect(lp); lp.connect(fb).connect(delay); lp.connect(wet).connect(master);
+  newBus();
+}
+// Each run of notes goes through a bus, so pausing can silence notes already scheduled.
+function newBus() { bus = ctx.createGain(); bus.connect(master.input); }
+function hush() {
+  if (!ctx) return;
+  bus.gain.setTargetAtTime(0, ctx.currentTime, 0.015);
+  const old = bus; setTimeout(() => old.disconnect(), 200);
+  newBus();
+}
+
+const degreeOf = y => Math.floor((H - 1 - y) / ROWS_PER_NOTE);
+const freqOf = d => ROOT * 2 ** (Math.floor(d / 5) + SCALE[d % 5] / 12);
+
+function chirp(t, degree, x, dir, level) {
+  const f = freqOf(degree), decay = 0.3 - 0.008 * degree;
+  // Start off-pitch and land on the scale note, so the glide never sounds out of tune.
+  const from = f * 2 ** (-dir * 1.5 * +$('chirp').value / 12);
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = (x / (W - 1) * 2 - 1) * 0.85;
+  pan.connect(bus);
+  const voices = [[1, level, decay], [2, level * 0.12, decay * 0.4]];
+  voices.forEach(([mult, amp, len], i) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(from * mult, t);
+    o.frequency.exponentialRampToValueAtTime(f * mult, t + 0.06);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(amp, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(pan);
+    o.start(t); o.stop(t + len + 0.01);
+    if (i === 0) o.onended = () => pan.disconnect();
+  });
+}
+
+// ---------- Choosing who sings ----------
+// Newborns chirp in their direction of movement; survivors have none, so they ping.
+let spot = null;                    // cursor position in cells, or null when off the grid
+let lastSpot = null;                // where it was on the previous beat
+const inSpot = (x, y, at = spot) => !!at && Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) <= +$('spotSize').value;
+
+// Chosen beat by beat, so the spotlight is heard as soon as it moves.
+function singBeat(step, t) {
+  const lit = $('spotlight').checked, beatsLeft = genSteps - step;
+  const sung = new Set(singers.map(n => idx(n.x, n.y))), pool = [];
+  cur.forEach((v, i) => {
+    const x = i % W, y = i / W | 0;
+    if (v && !sung.has(i) && (!lit || inSpot(x, y)))
+      pool.push({ x, y, t, degree: degreeOf(y), dir: birthDirs.get(i) || 0 });
+  });
+  const left = lit ? pool.length : Math.min(+$('voices').value - singers.length, pool.length);
+  const chosen = lit ? spotlitCells(pool, beatsLeft) : sampleCells(pool, left, beatsLeft);
+
+  // Cells sharing a pitch on the same beat sound as one note, but all of them light up.
+  const notes = new Map();
+  for (const c of chosen) {
+    const n = notes.get(c.degree) || { x: 0, dir: 0, count: 0 };
+    n.x += c.x; n.dir += c.dir; n.count++;
+    notes.set(c.degree, n);
+  }
+  const total = Math.min(singers.length + left, H / ROWS_PER_NOTE * genSteps);
+  const overlap = total * 0.2 / genDur;             // roughly how many notes ring at once
+  const level = 0.3 / Math.sqrt(Math.max(notes.size, overlap, 1));
+  for (const [degree, n] of notes) chirp(t, degree, n.x / n.count, n.dir / n.count, level);
+  singers.push(...chosen);
+  lastSpot = spot;
+}
+// Spotlight: every cell under it sings once per generation. Cells it has just reached
+// sing right away; the rest spread over the remaining beats.
+function spotlitCells(pool, beatsLeft) {
+  return pool.filter(c => !inSpot(c.x, c.y, lastSpot) || Math.random() < 1 / beatsLeft);
+}
+// Normal mode: a random sample, spread over the beats, one cell per pitch per beat.
+function sampleCells(pool, left, beatsLeft) {
+  let want = 0;
+  for (let i = 0; i < left; i++) if (Math.random() < 1 / beatsLeft) want++;
+  const chosen = new Map();
+  while (pool.length && chosen.size < want) {
+    const k = Math.random() * pool.length | 0, c = pool[k];
+    pool[k] = pool[pool.length - 1]; pool.pop();
+    if (!chosen.has(c.degree)) chosen.set(c.degree, c);
+  }
+  return [...chosen.values()];
+}
+
+// ---------- Clock: singers are spread over each generation ----------
+let playing = false, genStart = -1e9, genDur = 0.5, genSteps = 8, nextStep = 8;
+const LOOKAHEAD = 0.04;
+
+function beginGeneration(t) {
+  advance();
+  if ($('alive').checked && cur.every((v, i) => v === older[i])) {
+    stamp('.O.\n..O\nOOO', Math.random() * W | 0, Math.random() * H | 0);
+  }
+  genStart = t; genDur = 1 / +$('speed').value; genSteps = +$('rhythm').value;
+  birthDirs = new Map(births.map(b => [idx(b.x, b.y), b.dir]));
+  singers = []; nextStep = 0;
+  playBeats();
+}
+function playBeats() {
+  for (; nextStep < genSteps; nextStep++) {
+    const t = genStart + nextStep / genSteps * genDur, now = ctx.currentTime;
+    if (t > now + LOOKAHEAD) return;
+    if (t > now - 0.1) singBeat(nextStep, Math.max(t, now));   // drop beats missed by a stalled tab
+  }
+}
+function tick() {
+  if (!ctx) return;
+  playBeats();
+  if (!playing) return;
+  const due = genStart + genDur;
+  if (ctx.currentTime >= due - LOOKAHEAD) beginGeneration(Math.max(due, ctx.currentTime + 0.01));
+}
+setInterval(tick, 15);
+
+function settle() { hush(); genStart = -1e9; births = []; singers = []; birthDirs.clear(); nextStep = genSteps; }
+async function setPlaying(on) {
+  initAudio();
+  await ctx.resume();
+  if (on === playing) return;
+  playing = on;
+  $('play').textContent = on ? 'Pause' : 'Play';
+  if (!on) settle();
+}
+
+// ---------- Patterns ----------
+function stamp(text, x0, y0) {
+  text.split('\n').forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === 'O') { const i = idx(x0 + x, y0 + y); cur[i] = prev[i] = 1; }
+  }));
+}
+function load(name) {
+  settle();
+  cur.fill(0); prev.fill(0); older.fill(0);
+  if (name === 'random') for (let i = 0; i < cur.length; i++) cur[i] = prev[i] = Math.random() < 0.14 ? 1 : 0;
+  if (name === 'gliders') {
+    stamp('.O.\n..O\nOOO', 6, 4); stamp('.O.\n..O\nOOO', 22, 24);   // heading right
+    stamp('.O.\nO..\nOOO', 54, 12); stamp('.O.\nO..\nOOO', 40, 30); // heading left
+  }
+  if (name === 'rpent') stamp('.OO\nOO.\n.O.', 31, 19);
+  if (name === 'pulsar') {
+    const a = '..OOO...OOO..', b = 'O....O.O....O', e = '.............';
+    stamp([a, e, b, b, b, a, e, a, b, b, b, e, a].join('\n'), 25, 13);
+  }
+  if (name === 'gun') stamp([
+    '........................O...........',
+    '......................O.O...........',
+    '............OO......OO............OO',
+    '...........O...O....OO............OO',
+    'OO........O.....O...OO..............',
+    'OO........O...O.OO....O.O...........',
+    '..........O.....O.......O...........',
+    '...........O...O....................',
+    '............OO......................'].join('\n'), 4, 4);
+}
+
+// ---------- Drawing ----------
+const canvas = $('c'), g = canvas.getContext('2d');
+function render() {
+  const w = Math.round(canvas.clientWidth * devicePixelRatio), h = Math.round(w * H / W);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const s = w / W, now = ctx ? ctx.currentTime : 0;
+  g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#262626';
+  const line = Math.max(1, Math.round(devicePixelRatio));
+  for (let x = 1; x < W; x++) g.fillRect(Math.round(x * s - line / 2), 0, line, h);
+  for (let y = 1; y < H; y++) g.fillRect(0, Math.round(y * s - line / 2), w, line);
+  const pad = Math.max(1, s * 0.1), size = s - pad * 2, round = size * 0.3;
+  const lit = $('spotlight').checked;
+  if (lit && spot) {
+    const cx = spot.x * s, cy = spot.y * s, rad = +$('spotSize').value * s;
+    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    glow.addColorStop(0, 'rgba(255,236,180,0.20)'); glow.addColorStop(1, 'rgba(255,236,180,0.07)');
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.fill();
+  }
+  const bright = new Path2D(), dim = new Path2D();
+  const grid = now >= genStart ? cur : prev;
+  for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++) if (grid[idx(x, y)])
+      (lit && !inSpot(x, y) ? dim : bright).roundRect(x * s + pad, y * s + pad, size, size, round);
+  }
+  g.fillStyle = '#fff'; g.fill(bright);
+  g.fillStyle = '#5a5a5a'; g.fill(dim);
+  for (const b of singers) {
+    const age = now - b.t;
+    if (age < 0 || age > 0.35 || !cur[idx(b.x, b.y)]) continue;
+    g.globalAlpha = 1 - age / 0.35;
+    g.fillStyle = b.dir > 0 ? '#ffb454' : b.dir < 0 ? '#5cc8ff' : '#6ee7a0';
+    const grow = s * 0.12;            // singing cells swell a little past their square
+    g.beginPath(); g.roundRect(b.x * s - grow, b.y * s - grow, s + grow * 2, s + grow * 2, s * 0.35); g.fill();
+  }
+  g.globalAlpha = 1;
+  requestAnimationFrame(render);
+}
+
+// ---------- Controls ----------
+let drawVal = null, last = null;
+const cellAt = e => {
+  const r = canvas.getBoundingClientRect();
+  const clamp = (v, max) => Math.max(0, Math.min(max - 1, Math.floor(v)));
+  return [clamp((e.clientX - r.left) / r.width * W, W), clamp((e.clientY - r.top) / r.height * H, H)];
+};
+function paint(x, y) {
+  const i = idx(x, y);
+  if (cur[i] === drawVal && prev[i] === drawVal) return;
+  cur[i] = prev[i] = drawVal;
+  if (drawVal && !playing) chirp(ctx.currentTime + 0.01, degreeOf(y), x, 0, 0.2);
+}
+const moveSpot = e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  spot = x >= 0 && x <= W && y >= 0 && y <= H ? { x, y } : null;
+};
+canvas.addEventListener('pointerleave', () => { spot = null; });
+$('spotlight').onchange = () => { $('spotSize').disabled = !$('spotlight').checked; $('voices').disabled = $('spotlight').checked;
+  canvas.style.cursor = $('spotlight').checked ? 'default' : ''; drawVal = null;
+};
+canvas.addEventListener('pointerdown', e => {
+  moveSpot(e);
+  initAudio(); ctx.resume();
+  // The spotlight only listens; drawing is for when it is off, with the main button.
+  if ($('spotlight').checked || e.button !== 0) return;
+  canvas.setPointerCapture(e.pointerId);
+  last = cellAt(e);
+  drawVal = cur[idx(...last)] ? 0 : 1;
+  paint(...last);
+});
+canvas.addEventListener('pointermove', e => {
+  moveSpot(e);
+  if (!(e.buttons & 1)) drawVal = null;   // the release was missed, so stop drawing
+  if (drawVal === null) return;
+  const [x, y] = cellAt(e), [px, py] = last, n = Math.max(Math.abs(x - px), Math.abs(y - py));
+  for (let i = 1; i <= n; i++) paint(Math.round(px + (x - px) * i / n), Math.round(py + (y - py) * i / n));
+  last = [x, y];
+});
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, () => { drawVal = null; });
+
+$('play').onclick = () => setPlaying(!playing);
+$('step').onclick = async () => { await setPlaying(false); settle(); beginGeneration(ctx.currentTime + 0.02); };
+$('clear').onclick = () => load('');
+$('load').onclick = $('pattern').onchange = () => load($('pattern').value);
+$('vol').oninput = () => { if (ctx) master.gain.setTargetAtTime(+$('vol').value, ctx.currentTime, 0.02); };
+const showSpeed = () => { $('speedOut').textContent = $('speed').value + ' gen/s'; };
+$('speed').oninput = showSpeed;
+const showVoices = () => { $('voicesOut').textContent = $('voices').value; };
+$('voices').oninput = showVoices;
+addEventListener('keydown', e => {
+  if (e.code !== 'Space' || /BUTTON|SELECT|INPUT/.test(e.target.tagName)) return;
+  e.preventDefault(); setPlaying(!playing);
+});
+
+showSpeed(); showVoices(); load('random'); render();
+</script>
+</body>
+</html>
